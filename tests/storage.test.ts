@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Game } from '../src/sim/game.ts';
+import { serializeSave } from '../src/sim/save.ts';
 import { SAVE_KEY, staleBrokenBackups } from '../src/ui/storage.ts';
 
 const backup = (t: number) => `${SAVE_KEY}.broken-${t}`;
@@ -21,5 +23,48 @@ describe('손상 저장 백업 정리', () => {
   it('남길 개수 이하이면 고를 것이 없다', () => {
     expect(staleBrokenBackups([backup(1), backup(2)], 3)).toEqual([]);
     expect(staleBrokenBackups([], 0)).toEqual([]);
+  });
+});
+
+describe('더 새 버전의 저장 (#3)', () => {
+  function fakeStorage(entries: Record<string, string>) {
+    const map = new Map(Object.entries(entries));
+    return {
+      map,
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+      key: (i: number) => [...map.keys()][i] ?? null,
+      get length() {
+        return map.size;
+      },
+    };
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('손상으로 보고 백업으로 옮기거나 덮어쓰지 않는다', async () => {
+    const newer = JSON.stringify({ ...JSON.parse(serializeSave(new Game(1).s)), version: 99 });
+    const store = fakeStorage({ [SAVE_KEY]: newer });
+    vi.stubGlobal('localStorage', store);
+    const storage = await import('../src/ui/storage.ts');
+    const loaded = storage.loadStoredSave();
+    expect(loaded.state).toBeNull();
+    expect(loaded.error).toContain('새로고침');
+    expect([...store.map.keys()]).toEqual([SAVE_KEY]);
+    expect(storage.savingBlocked()).toBe(true);
+    expect(storage.storeSave(new Game(2).s)).toBe(true);
+    expect(store.map.get(SAVE_KEY)).toBe(newer);
+  });
+
+  it('정말 손상된 저장은 기존처럼 백업으로 옮긴다', async () => {
+    const store = fakeStorage({ [SAVE_KEY]: '{not json' });
+    vi.stubGlobal('localStorage', store);
+    const storage = await import('../src/ui/storage.ts');
+    expect(storage.loadStoredSave().error).toContain('손상');
+    expect(store.map.has(SAVE_KEY)).toBe(false);
+    expect(storage.savingBlocked()).toBe(false);
   });
 });
