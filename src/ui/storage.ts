@@ -1,5 +1,5 @@
 import type { SaveState } from '../sim/game.ts';
-import { parseSave, serializeSave } from '../sim/save.ts';
+import { NewerSaveError, parseSave, serializeSave } from '../sim/save.ts';
 
 export const SAVE_KEY = 'komorebi-alley/save/v1';
 const BROKEN_PREFIX = `${SAVE_KEY}.broken-`;
@@ -12,6 +12,16 @@ export function staleBrokenBackups(keys: readonly string[], keep: number): strin
     .filter((k) => k.startsWith(BROKEN_PREFIX) && /^\d+$/.test(k.slice(BROKEN_PREFIX.length)))
     .sort((a, b) => Number(b.slice(BROKEN_PREFIX.length)) - Number(a.slice(BROKEN_PREFIX.length)))
     .slice(Math.max(0, keep));
+}
+
+/**
+ * 저장소에 이 코드보다 새 버전의 저장이 있으면 이 창에서는 쓰지 않는다.
+ * 새로고침해 새 버전을 받기 전까지 그 저장을 지키기 위해서다.
+ */
+let blockedByNewerSave = false;
+
+export function savingBlocked(): boolean {
+  return blockedByNewerSave;
 }
 
 export interface LoadResult {
@@ -33,6 +43,10 @@ export function loadStoredSave(): LoadResult {
   try {
     return { state: parseSave(text), error: null };
   } catch (err) {
+    if (err instanceof NewerSaveError) {
+      blockedByNewerSave = true;
+      return { state: null, error: '더 새 버전에서 저장한 진행 상황이 있어요. 새로고침하면 이어서 할 수 있어요. (이 창의 진행은 저장하지 않아요)' };
+    }
     console.error('저장 데이터를 읽지 못했어요', err);
     const backupKey = `${BROKEN_PREFIX}${Date.now()}`;
     try {
@@ -60,6 +74,8 @@ export function readRawSave(): string | null {
 }
 
 export function storeSave(s: SaveState): boolean {
+  // 새 버전의 저장을 덮어쓰지 않는다(이미 안내했으므로 실패로 알리지 않음)
+  if (blockedByNewerSave) return true;
   try {
     localStorage.setItem(SAVE_KEY, serializeSave(s));
     return true;

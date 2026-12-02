@@ -62,6 +62,12 @@ export class Sound {
   private nextChime = 0;
   private lastCoin = 0;
   private seen = new WeakSet<Effect>();
+  private failed = false;
+
+  /** 이 브라우저에서 오디오를 켜지 못했는지(Web Audio 미지원·생성 실패). 버튼에 반영한다. */
+  get unavailable(): boolean {
+    return this.failed;
+  }
 
   get enabled(): boolean {
     return this.on;
@@ -72,11 +78,15 @@ export class Sound {
     if (!this.on) return;
     if (!this.g) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctor) return;
+      if (!Ctor) {
+        this.failed = true;
+        return;
+      }
       try {
         this.g = this.createGraph(new Ctor());
       } catch (err) {
         console.error('오디오를 켜지 못했어요', err);
+        this.failed = true;
         return;
       }
     }

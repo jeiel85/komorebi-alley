@@ -406,7 +406,14 @@ export class UI {
 
   private bindSound(): void {
     // 브라우저는 사용자 입력이 있어야 소리를 내게 해 준다
-    const unlock = (): void => this.sound.unlock();
+    const unlock = (): void => {
+      const before = this.sound.unavailable;
+      this.sound.unlock();
+      if (this.sound.unavailable && !before) {
+        this.refreshSoundButton();
+        this.toast('🔇', '이 브라우저에서는 소리를 켤 수 없어요.');
+      }
+    };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     $('btn-sound').addEventListener('click', () => this.toggleSound());
@@ -420,9 +427,11 @@ export class UI {
 
   private refreshSoundButton(): void {
     const btn = $('btn-sound');
-    btn.textContent = this.sound.enabled ? '🔊' : '🔇';
-    btn.title = this.sound.enabled ? '소리 끄기 (M)' : '소리 켜기 (M)';
-    btn.setAttribute('aria-pressed', String(this.sound.enabled));
+    // 오디오를 못 켠 브라우저에서 켜진 것처럼 보이지 않게 한다
+    const on = this.sound.enabled && !this.sound.unavailable;
+    btn.textContent = on ? '🔊' : '🔇';
+    btn.title = this.sound.unavailable ? '이 브라우저에서는 소리를 켤 수 없어요' : on ? '소리 끄기 (M)' : '소리 켜기 (M)';
+    btn.setAttribute('aria-pressed', String(on));
   }
 
   // ---------------------------------------------------------- 키보드·크기

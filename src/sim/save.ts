@@ -20,6 +20,12 @@ export const SAVE_VERSION = 2;
 
 export class SaveError extends Error {}
 
+/**
+ * 이 코드보다 새 버전이 쓴 저장. 손상이 아니므로 지우거나 백업으로 옮기지 않는다
+ * (배포 직후 열려 있던 옛 탭이 새 저장을 망가뜨리지 않게, #3).
+ */
+export class NewerSaveError extends SaveError {}
+
 export function serializeSave(s: SaveState): string {
   return JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, savedAt: new Date().toISOString(), state: s }, null, 2);
 }
@@ -74,7 +80,9 @@ export function parseSave(text: string): SaveState {
   if (!isObj(raw) || raw.format !== SAVE_FORMAT) throw new SaveError('코모레비 앨리 저장 파일이 아니에요');
   let stateRaw = raw.state;
   if (raw.version === 1) stateRaw = migrateV1(stateRaw);
-  else if (raw.version !== SAVE_VERSION) throw new SaveError(`지원하지 않는 저장 버전이에요 (${String(raw.version)})`);
+  else if (typeof raw.version === 'number' && Number.isInteger(raw.version) && raw.version > SAVE_VERSION) {
+    throw new NewerSaveError(`더 새 버전(${raw.version})에서 저장한 파일이에요`);
+  } else if (raw.version !== SAVE_VERSION) throw new SaveError(`지원하지 않는 저장 버전이에요 (${String(raw.version)})`);
   const st = obj(stateRaw, 'state');
 
   const unlockedRaw = arr(st.unlocked, 'unlocked');

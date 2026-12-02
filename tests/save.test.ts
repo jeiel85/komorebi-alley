@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/sim/game.ts';
-import { SaveError, parseSave, serializeSave } from '../src/sim/save.ts';
+import { NewerSaveError, SaveError, parseSave, serializeSave } from '../src/sim/save.ts';
 
 function playedGame(): Game {
   const g = new Game(21);
@@ -43,6 +43,14 @@ describe('저장과 불러오기', () => {
   it('잠긴 땅의 건물을 거절한다', () => {
     const text = mutate((s) => s.buildings.push({ uid: 50, type: 'vending', x: 0, tuning: 5, price: 150, rating: 0.5, level: 1 }));
     expect(() => parseSave(text)).toThrow(/공터/);
+  });
+
+  it('더 새 버전의 저장은 손상과 구분해 NewerSaveError로 알린다', () => {
+    const newer = JSON.stringify({ ...JSON.parse(serializeSave(new Game(1).s)), version: 99 });
+    expect(() => parseSave(newer)).toThrow(NewerSaveError);
+    const bogus = JSON.stringify({ ...JSON.parse(serializeSave(new Game(1).s)), version: 'x' });
+    expect(() => parseSave(bogus)).toThrow(SaveError);
+    expect(() => parseSave(bogus)).not.toThrow(NewerSaveError);
   });
 
   it('v1 저장 파일은 모든 건물을 Lv1로 바꿔 읽는다', () => {
