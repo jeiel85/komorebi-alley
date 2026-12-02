@@ -84,6 +84,7 @@ export class Sound {
       }
       try {
         this.g = this.createGraph(new Ctor());
+        this.failed = false; // 일시적 실패 뒤 다음 입력에서 성공하면 다시 켜진 것으로 본다
       } catch (err) {
         console.error('오디오를 켜지 못했어요', err);
         this.failed = true;

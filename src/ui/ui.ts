@@ -409,10 +409,9 @@ export class UI {
     const unlock = (): void => {
       const before = this.sound.unavailable;
       this.sound.unlock();
-      if (this.sound.unavailable && !before) {
-        this.refreshSoundButton();
-        this.toast('🔇', '이 브라우저에서는 소리를 켤 수 없어요.');
-      }
+      if (this.sound.unavailable === before) return;
+      this.refreshSoundButton();
+      if (this.sound.unavailable) this.toast('🔇', '이 브라우저에서는 소리를 켤 수 없어요.');
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
